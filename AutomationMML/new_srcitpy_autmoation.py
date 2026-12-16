@@ -5,6 +5,7 @@ import logging
 from datetime import datetime
 from pathlib import Path
 from data__matching import setup_logger
+from db_history import save_employee_history
 
 from dotenv import load_dotenv
 from playwright.sync_api import (
@@ -844,7 +845,7 @@ def process_multiple_employees(page, employee_codes):
     return results
 
 
-def playwright_main(employee_codes):
+def playwright_main(employee_codes,run_id):
     logger.info("length %s", len(employee_codes))
 
     employee_id, password = get_credentials()
@@ -895,6 +896,9 @@ def playwright_main(employee_codes):
                 employee_codes
             )
 
+            print(results)
+            save_employee_history(run_id,results)
+
 
 
 
@@ -911,10 +915,7 @@ def playwright_main(employee_codes):
 
             logger.exception("ERROR: %s", error)
 
-            input(
-                "Inspect the browser and press ENTER to close..."
-            )
-
+          
         finally:
             browser.close()
 

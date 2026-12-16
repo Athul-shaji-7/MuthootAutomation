@@ -1,62 +1,24 @@
-import os
-import sys
-import json
-import logging
-import psycopg2
+
 
 from datetime import date, datetime, timedelta
-from pathlib import Path
+
 from dotenv import load_dotenv
+
+# from db_history import complete_automation_run,create_automation_run,get_db_connection,setup_logger
+
+from db_history import get_db_connection,setup_logger
+
 
 
 load_dotenv()
 
-LOG_DIR = Path("./logs")
 
-
-def setup_logger():
-    """Log to the terminal and to a new file in the logs folder."""
-
-    logger = logging.getLogger(__name__)
-
-    if logger.handlers:
-        return logger
-
-    LOG_DIR.mkdir(exist_ok=True)
-
-    log_file = LOG_DIR / f"peoplestrong_resigination_bot{datetime.now():%Y%m%d_%H%M%S}.log"
-
-    logger.setLevel(logging.INFO)
-
-    formatter = logging.Formatter(
-        "%(asctime)s | %(levelname)s | %(message)s",
-        datefmt="%Y-%m-%d %H:%M:%S"
-    )
-
-    for handler in (
-        logging.StreamHandler(sys.stdout),
-        logging.FileHandler(log_file, encoding="utf-8")
-    ):
-        handler.setFormatter(formatter)
-        logger.addHandler(handler)
-
-    logger.info("Log file: %s", log_file)
-
-    return logger
 
 
 logger = setup_logger()
 
 
-def get_db_connection():
 
-    return psycopg2.connect(
-        host=os.getenv("DB_HOST", "localhost"),
-        port=os.getenv("DB_PORT", "5432"),
-        database=os.getenv("DB_NAME"),
-        user=os.getenv("DB_USER"),
-        password=os.getenv("DB_PASSWORD")
-    )
 
 
 # FUNCTION 1: Extract resigned employees from master_data
@@ -196,30 +158,76 @@ def match_resignation_employees(resignation_data):
     logger.info("Database records fetched: %s", len(db_records))
     logger.info("Eligible employees: %s", len(eligible_records))
 
+    metadata = {
+        "source_tables": [
+            "public.master_data",
+            "public.rpa_fnf_report"
+        ],
+        "extraction": {
+            "resignation_employees_from_master": len(resignation_data),
+            "fnf_records_fetched": len(db_records)
+        },
+        "filtering": {
+            "eligible_employees": len(eligible_records),
+            "cutoff_date": cutoff_date.isoformat(),
+            "filter_condition": "Last attendance punch older than 7 days"
+        }
+    }
 
-    return eligible_records
+    return eligible_records, metadata
 
 
 # MAIN EXECUTION
-if __name__ == "__main__":
 
-    try:
+# if __name__ == "__main__":
 
-        # Function 1
-        resignation_data = extract_resignation_employees()
+#     run_id = None
 
-        # Function 2 receives function 1's result directly
-        eligible_employees = match_resignation_employees(
-            resignation_data
-        )
+#     try:
 
-        employee_codes = [
-        employee["Employee Code"]
-        for employee in eligible_employees
-        ]
+#         # STEP 1: Extract resignation employees
+#         resignation_data = extract_resignation_employees()
 
-        logger.info("resignation_data %s", employee_codes[0:5])
+#         # STEP 2: Match with FNF report and filter
+#         eligible_employees, metadata = match_resignation_employees(
+#             resignation_data
+#         )
 
-    except Exception:
-        logger.exception("Resignation extraction failed.")
-        raise
+#         # STEP 3: Create automation run with metadata
+#         run_id = create_automation_run(metadata)
+
+#         # STEP 4: Get eligible employee codes
+#         employee_codes = [
+#             employee["Employee Code"]
+#             for employee in eligible_employees
+#         ]
+
+#         logger.info("Run ID: %s", run_id)
+#         logger.info(
+#             "Eligible employee count: %s",
+#             len(employee_codes)
+#         )
+
+#         logger.info(
+#             "Eligible employee codes: %s",
+#             employee_codes[:5]
+#         )
+
+#         # STEP 5: Pass run_id and eligible_employees
+#         # to your PeopleStrong processing function.
+
+#         # Do not mark employees SUCCESS here.
+#         # Save their individual history after actual processing.
+
+#     except Exception as error:
+
+#         logger.exception("Resignation extraction failed.")
+
+#         if run_id:
+#             complete_automation_run(
+#                 run_id,
+#                 "FAILED",
+#                 str(error)
+#             )
+
+#         raise
