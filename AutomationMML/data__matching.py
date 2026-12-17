@@ -30,16 +30,16 @@ def extract_resignation_employees():
         with conn.cursor() as cursor:
 
             query = """
-                SELECT "Employee Code"
-                FROM public.master_data
-                WHERE LOWER(TRIM("Employment Status")) = 'resigned'
-                AND LOWER(TRIM("Current Stage")) NOT IN (
-                    'completed',
-                    'n/a',
-                    'resignation release fnf'
-                )
-                AND "Employee Code" IS NOT NULL
-                AND TRIM("Employee Code") <> ''
+              SELECT [Employee Code]
+                FROM [MFL_RPA_FNF].[dbo].[MasterFile]
+                WHERE LOWER(TRIM([Employment Status])) = 'resigned'
+                    AND LOWER(TRIM([Current Stage])) NOT IN (
+                        'completed',
+                        'n/a',
+                        'resignation release fnf'
+                    )
+                    AND [Employee Code] IS NOT NULL
+                    AND TRIM([Employee Code]) <> '';
             """
 
             cursor.execute(query)
@@ -75,12 +75,27 @@ def match_resignation_employees(resignation_data):
         with conn.cursor() as cursor:
 
             query = """
-                SELECT
-                    employeeno,
-                    employeename,
-                    dateoflastattendancepunch
-                FROM public.rpa_fnf_report
-                WHERE employeeno IS NOT NULL
+               WITH LatestAttendance AS
+                    (
+                        SELECT
+                            employeeno,
+                            employeename,
+                            dateoflastattendancepunch,
+                            ROW_NUMBER() OVER
+                            (
+                                PARTITION BY employeeno
+                                ORDER BY dateoflastattendancepunch DESC
+                            ) AS rn
+                        FROM RPA_FNF_Report
+                        WHERE dateoflastattendancepunch >= '2026-01-01'
+                    )
+                    SELECT
+                        employeeno,
+                        employeename,
+                        dateoflastattendancepunch
+                    FROM LatestAttendance
+                    WHERE rn = 1
+                    ORDER BY employeeno;
             """
 
             cursor.execute(query)
