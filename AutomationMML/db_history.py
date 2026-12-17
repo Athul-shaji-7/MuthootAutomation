@@ -125,7 +125,7 @@ def save_employee_history(run_id, results):
                         result["status"],
                         (
                             "Comment entered successfully; "
-                            "Close resignation not submitted"
+                            "Close resignation not submitted or Already closed"
                             if not result.get("submitted")
                             else "Close resignation submitted successfully"
                         )

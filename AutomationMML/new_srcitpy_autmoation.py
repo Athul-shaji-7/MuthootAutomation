@@ -650,24 +650,36 @@ def open_resignation_record(page, employee_code):
 
 
 
+def click_close_resignation(page, employee_code):
 
-def click_close_resignation(page):
-    logger.info("Opening Close Resignation popup...")
+    logger.info(
+        "Opening Close Resignation popup for %s...",
+        employee_code
+    )
+
     wait_for_page_loader(page, timeout=60000)
 
-
-    # Step 1: Open popup
-    close_link = page.locator(
+    # Step 1: Open the popup using the main page button
+    open_button = page.locator(
         "a.btn.btn-white"
     ).filter(
         has_text="Close Resignation"
     )
 
-    close_link.wait_for(state="visible", timeout=15000)
-    close_link.scroll_into_view_if_needed()
-    close_link.click()
+    open_button.wait_for(
+        state="visible",
+        timeout=15000
+    )
 
-    logger.info("Popup opened successfully.")
+    if open_button.count() != 1:
+        raise Exception(
+            "Main Close Resignation button is not unique."
+        )
+
+    open_button.scroll_into_view_if_needed()
+    open_button.click()
+
+    logger.info("Close Resignation popup opened.")
 
     # Step 2: Enter closing reason
     closing_reason = (
@@ -687,45 +699,61 @@ def click_close_resignation(page):
     entered_comment = comment_box.input_value()
 
     if entered_comment != closing_reason:
-        raise Exception("Comment verification failed.")
+        raise Exception(
+            "Closing reason verification failed."
+        )
 
-    logger.info("Comment entered successfully.")
+    logger.info("Closing reason entered and verified.")
 
-    # Step 5: Locate ONLY the popup Close anchor
-    popup_close_button = page.locator(
-        "a.btn.btn-white"
+    # Step 4: Locate actual popup submit button
+    submit_button = page.locator(
+        "a.btn.btn-default"
     ).filter(
-        has_text="Close"
-    ).filter(
-        has_not_text="Close Resignation"
+        has_text="Close Resignation"
     )
 
-    popup_close_button.wait_for(
+    submit_button.wait_for(
         state="visible",
-        timeout=10000
+        timeout=15000
     )
 
-    if popup_close_button.count() != 1:
-        raise Exception("Popup Close control is not unique.")
+    if submit_button.count() != 1:
+        raise Exception(
+            "Popup Close Resignation submit button is not unique."
+        )
 
-    logger.info("Correct popup CLOSE link found.")
+    logger.info(
+        "Actual popup submission button identified."
+    )
 
-    # Step 6: Dismiss popup
-    popup_close_button.click()
+    # Step 5: Click actual submit button
+    submit_button.scroll_into_view_if_needed()
 
-    page.wait_for_timeout(1500)
+    submit_button.click(timeout=30000)
 
-    # Step 7: Verify popup is dismissed
-    if popup_close_button.is_visible():
-        raise Exception("Popup did not close.")
+    logger.info(
+        "Close Resignation submission button clicked for %s.",
+        employee_code
+    )
 
-    logger.info("Popup dismissed successfully.")
-    logger.info("CLOSE RESIGNATION was NOT submitted.")
-    logger.info("No resignation closure was performed.")
+    # Step 6: Wait for redirect
+    page.wait_for_url(
+        "**/exit/resignationStatusAll",
+        timeout=60000
+    )
+
+    logger.info(
+        "Redirected to resignation status page."
+    )
+
+    logger.info(
+        "Close Resignation submission action completed for %s.",
+        employee_code
+    )
+
+    return True
 
 
-
-    # No click yet. Waiting for selector confirmation.
 
 
 
@@ -752,12 +780,12 @@ def process_multiple_employees(page, employee_codes):
             open_resignation_record(page, employee_code)
 
             # Step 3: Open Close Resignation and enter comment
-            click_close_resignation(page)
+            click_close_resignation(page,employee_code)
 
             results.append({
                 "employee_code": employee_code,
-                "status": "COMMENT_ENTERED",
-                "submitted": False
+                "status": "CLOSE_RESIGNATION_CLICKED",
+                "submitted": True
             })
 
             logger.info("Employee %s processed.", employee_code)
@@ -767,16 +795,15 @@ def process_multiple_employees(page, employee_codes):
             # Review it before leaving this record.
 
             # Step 4: Return to employee list
-            page.go_back(wait_until="domcontentloaded")
-            page.wait_for_timeout(3000)
-
-            # Verify search page is available
-            page.locator(
-                "#searchMobileOne"
-            ).wait_for(
-                state="visible",
-                timeout=15000
+           
+            logger.info(
+                "Close Resignation action completed for %s.",
+                employee_code
             )
+
+            logger.info("Returned to resignation status page.")
+
+            logger.info("Returned to Exit History successfully.")
 
             logger.info("Returned to Exit History successfully.")
 
